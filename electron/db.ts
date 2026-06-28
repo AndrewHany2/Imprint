@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS edit_adjustments (
   vibrance REAL DEFAULT 0,
   saturation REAL DEFAULT 0,
 ${HSL_COLUMNS},
+  source TEXT DEFAULT 'user',
   exported INTEGER DEFAULT 0,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(image_id)
@@ -85,6 +86,9 @@ function migrate(database: Database.Database) {
     if (!existing.has(key)) {
       database.exec(`ALTER TABLE edit_adjustments ADD COLUMN ${key} REAL DEFAULT 0`)
     }
+  }
+  if (!existing.has('source')) {
+    database.exec(`ALTER TABLE edit_adjustments ADD COLUMN source TEXT DEFAULT 'user'`)
   }
 
   const profileCols = new Set(

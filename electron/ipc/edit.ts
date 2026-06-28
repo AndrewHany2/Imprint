@@ -44,7 +44,8 @@ function applySettingsToSession(
   db: ReturnType<typeof getDb>,
   sessionId: number,
   profileId: number | null,
-  settings: Record<string, number>
+  settings: Record<string, number>,
+  source: 'recipe' | 'learned'
 ): number {
   const images = db
     .prepare('SELECT id FROM images WHERE session_id = ?')
@@ -53,13 +54,13 @@ function applySettingsToSession(
   const placeholders = SLIDER_COLS.map((c) => `@${c}`).join(', ')
   const updates = SLIDER_COLS.map((c) => `${c}=excluded.${c}`).join(', ')
   const upsert = db.prepare(
-    `INSERT INTO edit_adjustments (image_id, profile_id, ${cols}, updated_at)
-     VALUES (@image_id, @profile_id, ${placeholders}, CURRENT_TIMESTAMP)
+    `INSERT INTO edit_adjustments (image_id, profile_id, ${cols}, source, updated_at)
+     VALUES (@image_id, @profile_id, ${placeholders}, @source, CURRENT_TIMESTAMP)
      ON CONFLICT(image_id) DO UPDATE SET
-       profile_id=excluded.profile_id, ${updates}, updated_at=CURRENT_TIMESTAMP`
+       profile_id=excluded.profile_id, ${updates}, source=excluded.source, updated_at=CURRENT_TIMESTAMP`
   )
   const tx = db.transaction(() => {
-    for (const img of images) upsert.run({ image_id: img.id, profile_id: profileId, ...settings })
+    for (const img of images) upsert.run({ image_id: img.id, profile_id: profileId, source, ...settings })
   })
   tx()
   return images.length
@@ -80,10 +81,10 @@ export function registerEditIpc() {
     const placeholders = SLIDER_COLS.map((c) => `@${c}`).join(', ')
     const updates = SLIDER_COLS.map((c) => `${c}=excluded.${c}`).join(', ')
     db.prepare(
-      `INSERT INTO edit_adjustments (image_id, profile_id, ${cols}, updated_at)
-       VALUES (@image_id, @profile_id, ${placeholders}, CURRENT_TIMESTAMP)
+      `INSERT INTO edit_adjustments (image_id, profile_id, ${cols}, source, updated_at)
+       VALUES (@image_id, @profile_id, ${placeholders}, 'user', CURRENT_TIMESTAMP)
        ON CONFLICT(image_id) DO UPDATE SET
-         profile_id=excluded.profile_id, ${updates}, updated_at=CURRENT_TIMESTAMP`
+         profile_id=excluded.profile_id, ${updates}, source='user', updated_at=CURRENT_TIMESTAMP`
     ).run(adj as unknown as Record<string, unknown>)
   })
 
@@ -110,7 +111,7 @@ export function registerEditIpc() {
     settings.tint = clamp(recipe.tint + tintOffset, -100, 100)
     settings.exposure = clamp(recipe.exposure + expOffset, -5, 5)
 
-    return { applied: applySettingsToSession(db, sessionId, profileId, settings) }
+    return { applied: applySettingsToSession(db, sessionId, profileId, settings, 'recipe') }
   })
 
   // Apply a built-in Aftershoot base preset directly to every image in a
@@ -118,6 +119,6 @@ export function registerEditIpc() {
   ipcMain.handle('edit:apply-preset', (_e, sessionId: number, presetKey: string) => {
     const db = getDb()
     const settings = settingsFromRecipe(recipeFor(presetKey))
-    return { applied: applySettingsToSession(db, sessionId, null, settings) }
+    return { applied: applySettingsToSession(db, sessionId, null, settings, 'recipe') }
   })
 }
