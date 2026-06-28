@@ -42,6 +42,9 @@ export interface TrainingExample {
 
 export function clampSlider(key: string, value: number): number {
   const [lo, hi] = SLIDER_RANGES[key] ?? [-100, 100]
+  // A NaN prediction must never reach the DB; treat it as the low bound.
+  // ±Infinity is left to the min/max below, which clamps it to hi/lo correctly.
+  if (Number.isNaN(value)) return lo
   return Math.max(lo, Math.min(hi, value))
 }
 
@@ -60,6 +63,7 @@ export function predictSliders(model: RidgeModel, features: number[]): Record<st
   return out
 }
 
+// Divides by total example count; a key absent from an example contributes 0.
 export function meanHsl(examples: { hsl: Record<string, number> }[]): Record<string, number> {
   const sums: Record<string, number> = {}
   for (const e of examples)

@@ -53,6 +53,9 @@ function invert(A: number[][]): number[][] {
 }
 
 export function trainRidge(X: number[][], Y: number[][], lambda = 1.0): RidgeModel {
+  if (X.length === 0 || (X[0]?.length ?? 0) === 0) {
+    throw new Error('trainRidge: empty training matrix')
+  }
   const n = X.length
   const nFeat = X[0].length
   const nOut = Y[0].length

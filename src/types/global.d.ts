@@ -34,7 +34,12 @@ export interface AppApi {
   applyProfile: (
     sessionId: number,
     profileId: number
-  ) => Promise<{ applied: number; mode: 'learned' | 'recipe'; trainedFrom: number }>
+  ) => Promise<{
+    applied: number
+    mode: 'learned' | 'recipe'
+    trainedFrom: number
+    needed: number
+  }>
   onApplyProgress: (cb: (p: { done: number; total: number }) => void) => () => void
   applyPreset: (sessionId: number, presetKey: string) => Promise<{ applied: number }>
 

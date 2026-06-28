@@ -22,6 +22,12 @@ describe('profileModel', () => {
     expect(clampSlider('contrast', -250)).toBe(-100)
   })
 
+  it('treats non-finite slider values as the low bound', () => {
+    expect(clampSlider('exposure', Number.NaN)).toBe(-5)
+    expect(clampSlider('exposure', Number.POSITIVE_INFINITY)).toBe(5)
+    expect(clampSlider('exposure', Number.NEGATIVE_INFINITY)).toBe(-5)
+  })
+
   it('exposes the threshold and 13 develop sliders', () => {
     expect(MIN_EXAMPLES).toBe(5)
     expect(DEVELOP_SLIDERS).toHaveLength(13)
@@ -64,5 +70,14 @@ describe('profileModel', () => {
     ])
     expect(out.hsl_red_hue).toBe(20)
     expect(out.hsl_red_sat).toBe(2)
+  })
+
+  it('returns no keys for an empty example list', () => {
+    expect(meanHsl([])).toEqual({})
+  })
+
+  it('divides by total example count, counting a missing key as 0', () => {
+    const out = meanHsl([{ hsl: { a: 10 } }, { hsl: { b: 20 } }])
+    expect(out).toEqual({ a: 5, b: 10 })
   })
 })

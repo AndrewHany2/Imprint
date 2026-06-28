@@ -35,8 +35,8 @@ function percentile(sorted: number[], p: number): number {
 
 export async function extractFeatures(imagePath: string): Promise<number[]> {
   try {
-    const stats = await sharp(imagePath).stats()
-    const [cr, cg, cb] = stats.channels
+    // Decode the pixels exactly once: a single 128px raw pass feeds both the
+    // per-channel stats (R/G/B mean & stdev) and every per-pixel feature below.
     const { data, info } = await sharp(imagePath)
       .resize(SAMPLE, SAMPLE, { fit: 'inside' })
       .removeAlpha()
@@ -47,6 +47,13 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
     const lumas: number[] = new Array(px)
     let shadow = 0
     let highlight = 0
+    // Per-channel accumulators (sum and sum-of-squares) for R/G/B mean & stdev.
+    let sumR = 0
+    let sumG = 0
+    let sumB = 0
+    let sumR2 = 0
+    let sumG2 = 0
+    let sumB2 = 0
     // Hasler–Süsstrunk colorfulness accumulators.
     let sumRg = 0
     let sumYb = 0
@@ -60,6 +67,12 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
       lumas[p] = l
       if (l < 16) shadow++
       if (l > 240) highlight++
+      sumR += r
+      sumG += g
+      sumB += b
+      sumR2 += r * r
+      sumG2 += g * g
+      sumB2 += b * b
       const rg = r - g
       const yb = 0.5 * (r + g) - b
       sumRg += rg
@@ -67,6 +80,13 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
       sumRg2 += rg * rg
       sumYb2 += yb * yb
     }
+    // Mirror sharp's stats: per-channel mean/stdev over the 0..255 buffer.
+    const meanR = sumR / px
+    const meanG = sumG / px
+    const meanB = sumB / px
+    const stdR = Math.sqrt(Math.max(0, sumR2 / px - meanR * meanR))
+    const stdG = Math.sqrt(Math.max(0, sumG2 / px - meanG * meanG))
+    const stdB = Math.sqrt(Math.max(0, sumB2 / px - meanB * meanB))
     const meanRg = sumRg / px
     const meanYb = sumYb / px
     const stdRg = Math.sqrt(Math.max(0, sumRg2 / px - meanRg * meanRg))
@@ -90,18 +110,18 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
     }
 
     return [
-      cr.mean / 255,
-      cg.mean / 255,
-      cb.mean / 255,
-      cr.stdev / 255,
-      cg.stdev / 255,
-      cb.stdev / 255,
+      meanR / 255,
+      meanG / 255,
+      meanB / 255,
+      stdR / 255,
+      stdG / 255,
+      stdB / 255,
       lumaMean / 255,
       lumaMedian / 255,
       shadow / px,
       highlight / px,
-      cr.mean / (cg.mean + 1),
-      cb.mean / (cg.mean + 1),
+      meanR / (meanG + 1),
+      meanB / (meanG + 1),
       colorfulness / 255,
       contrast / 255,
       iso,

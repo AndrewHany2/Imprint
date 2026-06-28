@@ -36,4 +36,8 @@ describe('ridge regression', () => {
     expect(out).toBeGreaterThan(5)
     expect(out).toBeLessThan(15)
   })
+
+  it('throws a descriptive error on an empty training matrix', () => {
+    expect(() => trainRidge([], [])).toThrow('trainRidge: empty training matrix')
+  })
 })

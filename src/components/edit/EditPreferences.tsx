@@ -64,11 +64,15 @@ export function EditPreferences() {
     try {
       if (activeProfileId != null) {
         const res = await window.api.applyProfile(sessionId, activeProfileId)
-        setStatus(
-          res.mode === 'learned'
-            ? `Applied learned profile from ${res.trainedFrom} edits`
-            : `Applied base recipe — edit ${5 - res.trainedFrom} more photo(s) to train`
-        )
+        if (res.mode === 'learned') {
+          setStatus(
+            `Applied learned profile to ${res.applied} photo(s) (trained from ${res.trainedFrom} edits)`
+          )
+        } else if (res.needed > 0) {
+          setStatus(`Applied base recipe — edit ${res.needed} more photo(s) to train`)
+        } else {
+          setStatus(`Applied base recipe to ${res.applied} photo(s)`)
+        }
       } else if (selectedPreset != null) {
         await window.api.applyPreset(sessionId, selectedPreset)
         setStatus('Applied preset to all photos')
