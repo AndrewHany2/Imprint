@@ -31,7 +31,11 @@ export interface AppApi {
 
   getAdjustments: (imageId: number) => Promise<EditAdjustment>
   saveAdjustments: (adj: EditAdjustment) => Promise<void>
-  applyProfile: (sessionId: number, profileId: number) => Promise<{ applied: number }>
+  applyProfile: (
+    sessionId: number,
+    profileId: number
+  ) => Promise<{ applied: number; mode: 'learned' | 'recipe'; trainedFrom: number }>
+  onApplyProgress: (cb: (p: { done: number; total: number }) => void) => () => void
   applyPreset: (sessionId: number, presetKey: string) => Promise<{ applied: number }>
 
   exportXmp: (

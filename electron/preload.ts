@@ -48,6 +48,11 @@ const api = {
   saveAdjustments: (adj: unknown) => ipcRenderer.invoke('edit:save-adjustments', adj),
   applyProfile: (sessionId: number, profileId: number) =>
     ipcRenderer.invoke('edit:apply-profile', sessionId, profileId),
+  onApplyProgress: (cb: (p: { done: number; total: number }) => void) => {
+    const listener = (_e: unknown, payload: { done: number; total: number }) => cb(payload)
+    ipcRenderer.on('images:apply-progress', listener)
+    return () => ipcRenderer.removeListener('images:apply-progress', listener)
+  },
   applyPreset: (sessionId: number, presetKey: string) =>
     ipcRenderer.invoke('edit:apply-preset', sessionId, presetKey),
 

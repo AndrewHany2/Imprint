@@ -1,7 +1,16 @@
-import { ipcMain } from 'electron'
+import { ipcMain, BrowserWindow } from 'electron'
 import { getDb } from '../db'
 import { HSL_KEYS, type EditAdjustment, type ProfileRecord } from '../types'
 import { recipeFor } from '../presets'
+import { extractFeatures } from '../ai/features'
+import {
+  MIN_EXAMPLES,
+  DEVELOP_SLIDERS,
+  trainSliderModel,
+  predictSliders,
+  meanHsl,
+  type TrainingExample,
+} from '../ai/profileModel'
 
 const NEUTRAL_TEMPERATURE = 5500
 
@@ -88,30 +97,101 @@ export function registerEditIpc() {
     ).run(adj as unknown as Record<string, unknown>)
   })
 
-  // Apply a profile across every image in a session: bake the chosen base
-  // preset's full develop recipe, then layer the wizard's exposure/temp/tint
-  // samples on top as refinements. Writes the complete slider set per image.
-  ipcMain.handle('edit:apply-profile', (_e, sessionId: number, profileId: number) => {
+  // Apply a profile across a session. If the profile has >= MIN_EXAMPLES
+  // user-edited examples, train a ridge model on them and predict per-image
+  // sliders (so each photo lands on the look despite a different base exposure).
+  // Otherwise fall back to the base-recipe path.
+  ipcMain.handle('edit:apply-profile', async (_e, sessionId: number, profileId: number) => {
     const db = getDb()
     const profile = db.prepare('SELECT * FROM ai_profiles WHERE id = ?').get(profileId) as
       | ProfileRecord
       | undefined
-    if (!profile) return { applied: 0 }
+    if (!profile) return { applied: 0, mode: 'recipe' as const, trainedFrom: 0 }
 
     const avg = (a: number, b: number, c: number) => (a + b + c) / 3
-
-    // Map the wizard sample sliders (-100..100) onto real refinement deltas.
     const tempOffset = avg(profile.temperature_1, profile.temperature_2, profile.temperature_3) * 20
     const tintOffset = avg(profile.tint_1, profile.tint_2, profile.tint_3) * 0.5
     const expOffset = (avg(profile.exposure_1, profile.exposure_2, profile.exposure_3) / 100) * 2
-
     const recipe = recipeFor(profile.base_preset)
-    const settings = settingsFromRecipe(recipe)
-    settings.temperature = clamp(recipe.temperature + tempOffset, 2000, 12000)
-    settings.tint = clamp(recipe.tint + tintOffset, -100, 100)
-    settings.exposure = clamp(recipe.exposure + expOffset, -5, 5)
+    const recipeSettings = settingsFromRecipe(recipe)
+    recipeSettings.temperature = clamp(recipe.temperature + tempOffset, 2000, 12000)
+    recipeSettings.tint = clamp(recipe.tint + tintOffset, -100, 100)
+    recipeSettings.exposure = clamp(recipe.exposure + expOffset, -5, 5)
 
-    return { applied: applySettingsToSession(db, sessionId, profileId, settings, 'recipe') }
+    // Gather the profile's hand-edited examples (must have a thumbnail to read).
+    const exampleRows = db
+      .prepare(
+        `SELECT a.*, i.thumbnail_path AS thumbnail_path
+         FROM edit_adjustments a JOIN images i ON i.id = a.image_id
+         WHERE a.profile_id = ? AND a.source = 'user' AND i.thumbnail_path IS NOT NULL`
+      )
+      .all(profileId) as (EditAdjustment & { thumbnail_path: string })[]
+
+    if (exampleRows.length < MIN_EXAMPLES) {
+      return {
+        applied: applySettingsToSession(db, sessionId, profileId, recipeSettings, 'recipe'),
+        mode: 'recipe' as const,
+        trainedFrom: exampleRows.length,
+      }
+    }
+
+    // Build training data from the example thumbnails.
+    const examples: TrainingExample[] = []
+    const hslExamples: { hsl: Record<string, number> }[] = []
+    for (const row of exampleRows) {
+      const features = await extractFeatures(row.thumbnail_path)
+      const sliders: Record<string, number> = {}
+      for (const k of DEVELOP_SLIDERS) sliders[k] = (row as Record<string, number>)[k] ?? 0
+      examples.push({ features, sliders })
+      const hsl: Record<string, number> = {}
+      for (const k of HSL_KEYS) hsl[k] = (row as Record<string, number>)[k] ?? 0
+      hslExamples.push({ hsl })
+    }
+
+    let model
+    try {
+      model = trainSliderModel(examples)
+    } catch {
+      // Degenerate training data — fall back to the recipe for the whole batch.
+      return {
+        applied: applySettingsToSession(db, sessionId, profileId, recipeSettings, 'recipe'),
+        mode: 'recipe' as const,
+        trainedFrom: exampleRows.length,
+      }
+    }
+    const hslMean = meanHsl(hslExamples)
+
+    // Predict per image across the session, streaming progress.
+    const images = db
+      .prepare('SELECT id, file_path, thumbnail_path FROM images WHERE session_id = ?')
+      .all(sessionId) as { id: number; file_path: string; thumbnail_path: string | null }[]
+
+    const cols = SLIDER_COLS.join(', ')
+    const placeholders = SLIDER_COLS.map((c) => `@${c}`).join(', ')
+    const updates = SLIDER_COLS.map((c) => `${c}=excluded.${c}`).join(', ')
+    const upsert = db.prepare(
+      `INSERT INTO edit_adjustments (image_id, profile_id, ${cols}, source, updated_at)
+       VALUES (@image_id, @profile_id, ${placeholders}, 'learned', CURRENT_TIMESTAMP)
+       ON CONFLICT(image_id) DO UPDATE SET
+         profile_id=excluded.profile_id, ${updates}, source='learned', updated_at=CURRENT_TIMESTAMP`
+    )
+
+    let done = 0
+    for (const img of images) {
+      const src = img.thumbnail_path ?? img.file_path
+      const features = await extractFeatures(src)
+      const predicted = features.every((n) => n === 0)
+        ? recipeSettings // undecodable image → recipe values for this one
+        : { ...predictSliders(model, features), ...hslMean }
+      const settings: Record<string, number> = {}
+      for (const c of SLIDER_COLS) settings[c] = predicted[c] ?? recipeSettings[c] ?? 0
+      upsert.run({ image_id: img.id, profile_id: profileId, ...settings })
+      done++
+      for (const w of BrowserWindow.getAllWindows())
+        w.webContents.send('images:apply-progress', { done, total: images.length })
+    }
+
+    return { applied: images.length, mode: 'learned' as const, trainedFrom: exampleRows.length }
   })
 
   // Apply a built-in Aftershoot base preset directly to every image in a
