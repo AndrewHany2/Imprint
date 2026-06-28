@@ -32,6 +32,8 @@ export function EditPreferences() {
   const [cropOnly, setCropOnly] = useState(false)
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
   // The base preset queued for "Edit All Photos". Mutually exclusive with an
   // active AI profile — picking one clears the other.
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
@@ -39,6 +41,9 @@ export function EditPreferences() {
   const active = profiles.find((p) => p.id === activeProfileId)
   // Either an AI profile or a base preset must be chosen before we can edit all.
   const canEditAll = activeProfileId != null || selectedPreset != null
+
+  let applyLabel = 'Edit All Photos'
+  if (applying) applyLabel = progress ? `Applying… ${progress.done}/${progress.total}` : 'Applying…'
 
   // Select a base preset for the "Edit All Photos" action (toggle off if it's
   // already selected). Choosing a preset clears any active AI profile.
@@ -53,17 +58,28 @@ export function EditPreferences() {
   const editAll = async () => {
     if (sessionId == null || applying) return
     setApplying(true)
+    setStatus(null)
+    setProgress(null)
+    const unsub = window.api.onApplyProgress((p) => setProgress(p))
     try {
       if (activeProfileId != null) {
-        await window.api.applyProfile(sessionId, activeProfileId)
+        const res = await window.api.applyProfile(sessionId, activeProfileId)
+        setStatus(
+          res.mode === 'learned'
+            ? `Applied learned profile from ${res.trainedFrom} edits`
+            : `Applied base recipe — edit ${5 - res.trainedFrom} more photo(s) to train`
+        )
       } else if (selectedPreset != null) {
         await window.api.applyPreset(sessionId, selectedPreset)
+        setStatus('Applied preset to all photos')
       } else {
         return
       }
       await refreshImages()
       bumpVersion() // refresh the open image's sliders to the applied values
     } finally {
+      unsub()
+      setProgress(null)
       setApplying(false)
     }
   }
@@ -254,9 +270,12 @@ export function EditPreferences() {
         ))}
       </div>
 
-      <Button onClick={editAll} disabled={applying || !canEditAll} className="w-full">
-        {applying ? 'Applying…' : 'Edit All Photos'}
-      </Button>
+      <div className="space-y-1.5">
+        <Button onClick={editAll} disabled={applying || !canEditAll} className="w-full">
+          {applyLabel}
+        </Button>
+        {status && <div className="text-[10px] text-faint">{status}</div>}
+      </div>
     </div>
   )
 }
