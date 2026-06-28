@@ -70,6 +70,11 @@ interface EditAdjustmentBase {
   dehaze: number
   vibrance: number
   saturation: number
+  crop_x: number
+  crop_y: number
+  crop_w: number
+  crop_h: number
+  straighten: number
   exported?: number
 }
 

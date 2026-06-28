@@ -46,6 +46,8 @@ const api = {
   // edit
   getAdjustments: (imageId: number) => ipcRenderer.invoke('edit:get-adjustments', imageId),
   saveAdjustments: (adj: unknown) => ipcRenderer.invoke('edit:save-adjustments', adj),
+  saveCrop: (imageId: number, crop: { crop_x: number; crop_y: number; crop_w: number; crop_h: number; straighten: number }) =>
+    ipcRenderer.invoke('edit:save-crop', imageId, crop),
   applyProfile: (sessionId: number, profileId: number) =>
     ipcRenderer.invoke('edit:apply-profile', sessionId, profileId),
   onApplyProgress: (cb: (p: { done: number; total: number }) => void) => {

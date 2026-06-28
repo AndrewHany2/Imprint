@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ImageRecord } from '@/types/image'
 import type { EditAdjustment } from '@/types/edit'
+import type { CropRect } from '@/lib/crop'
 import type { GroupKey } from './SliderPanel'
 
 interface Props {
   image: ImageRecord | null
   adj: EditAdjustment | null
   muted?: Set<GroupKey>
+  crop?: CropRect
+  straighten?: number
+}
+
+// A crop is "full frame" when it covers the whole image; we then skip the
+// crop-frame wrapper entirely and render exactly as before.
+function isFullCrop(c?: CropRect): boolean {
+  if (!c) return true
+  return c.x <= 1e-4 && c.y <= 1e-4 && c.w >= 1 - 1e-4 && c.h >= 1 - 1e-4
 }
 
 const MIN_SCALE = 1
@@ -31,7 +41,7 @@ function filterFor(adj: EditAdjustment | null, muted?: Set<GroupKey>): string {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
-export function PhotoViewer({ image, adj, muted }: Props) {
+export function PhotoViewer({ image, adj, muted, crop, straighten = 0 }: Props) {
   const [src, setSrc] = useState<string | null>(null)
   const [scale, setScale] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -168,6 +178,10 @@ export function PhotoViewer({ image, adj, muted }: Props) {
   }
 
   const zoomed = scale > 1.001
+  const cropped = !isFullCrop(crop) || straighten !== 0
+  const filter = comparing ? 'none' : filterFor(adj, muted)
+  const outerTransform = `translate(${pan.x}px, ${pan.y}px) scale(${scale})`
+  const outerTransition = drag.current ? 'none' : 'transform 0.08s ease-out'
 
   return (
     <div
@@ -180,7 +194,7 @@ export function PhotoViewer({ image, adj, muted }: Props) {
       onDoubleClick={toggleZoom}
       style={{ cursor: zoomed ? (drag.current ? 'grabbing' : 'grab') : 'default' }}
     >
-      {src ? (
+      {src && !cropped ? (
         <img
           ref={imgRef}
           src={src}
@@ -188,11 +202,46 @@ export function PhotoViewer({ image, adj, muted }: Props) {
           draggable={false}
           className="max-h-full max-w-full select-none object-contain"
           style={{
-            filter: comparing ? 'none' : filterFor(adj, muted),
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
-            transition: drag.current ? 'none' : 'transform 0.08s ease-out',
+            filter,
+            transform: outerTransform,
+            transition: outerTransition,
           }}
         />
+      ) : src && cropped && crop ? (
+        // Cropped + straightened result. The outer wrapper carries zoom/pan so
+        // those keep working on top of the crop. Inside it a frame whose aspect
+        // matches the crop region clips overflow; the image is scaled to
+        // 100/crop.w % width and offset by -crop.x so the crop fills the frame.
+        <div
+          className="flex max-h-full max-w-full items-center justify-center"
+          style={{
+            // Match the crop region's aspect ratio so object-contain-style
+            // sizing keeps the framed result inside the viewport.
+            aspectRatio: `${crop.w} / ${crop.h}`,
+            width: crop.w >= crop.h ? '100%' : 'auto',
+            height: crop.h > crop.w ? '100%' : 'auto',
+            transform: outerTransform,
+            transition: outerTransition,
+          }}
+        >
+          <div className="relative h-full w-full overflow-hidden">
+            <img
+              ref={imgRef}
+              src={src}
+              alt={image.filename}
+              draggable={false}
+              className="absolute max-w-none select-none"
+              style={{
+                width: `${100 / crop.w}%`,
+                height: `${100 / crop.h}%`,
+                left: `${(-crop.x / crop.w) * 100}%`,
+                top: `${(-crop.y / crop.h) * 100}%`,
+                filter,
+                transform: `rotate(${straighten}deg)`,
+              }}
+            />
+          </div>
+        </div>
       ) : (
         <div className="text-sm text-faint">{image.filename}</div>
       )}

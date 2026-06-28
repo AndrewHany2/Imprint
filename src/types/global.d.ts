@@ -31,6 +31,7 @@ export interface AppApi {
 
   getAdjustments: (imageId: number) => Promise<EditAdjustment>
   saveAdjustments: (adj: EditAdjustment) => Promise<void>
+  saveCrop: (imageId: number, crop: { crop_x: number; crop_y: number; crop_w: number; crop_h: number; straighten: number }) => Promise<void>
   applyProfile: (
     sessionId: number,
     profileId: number

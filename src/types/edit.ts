@@ -36,6 +36,11 @@ interface EditAdjustmentBase {
   dehaze: number
   vibrance: number
   saturation: number
+  crop_x: number
+  crop_y: number
+  crop_w: number
+  crop_h: number
+  straighten: number
   exported?: number
 }
 
@@ -78,6 +83,11 @@ export function emptyAdjustment(imageId: number): EditAdjustment {
     dehaze: 0,
     vibrance: 0,
     saturation: 0,
+    crop_x: 0,
+    crop_y: 0,
+    crop_w: 1,
+    crop_h: 1,
+    straighten: 0,
     ...hsl,
   }
 }

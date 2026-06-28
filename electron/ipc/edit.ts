@@ -19,6 +19,11 @@ function emptyAdjustment(imageId: number): EditAdjustment {
   const base: Record<string, number> = {}
   for (const c of SLIDER_COLS) base[c] = 0
   base.temperature = NEUTRAL_TEMPERATURE
+  base.crop_x = 0
+  base.crop_y = 0
+  base.crop_w = 1
+  base.crop_h = 1
+  base.straighten = 0
   return { image_id: imageId, profile_id: null, ...(base as object) } as EditAdjustment
 }
 
@@ -64,6 +69,21 @@ export function registerEditIpc() {
       | EditAdjustment
       | undefined
     return row ?? emptyAdjustment(imageId)
+  })
+
+  ipcMain.handle('edit:save-crop', (_e, imageId: number, crop: { crop_x: number; crop_y: number; crop_w: number; crop_h: number; straighten: number }) => {
+    const db = getDb()
+    const existing = db.prepare('SELECT image_id FROM edit_adjustments WHERE image_id = ?').get(imageId)
+    if (existing) {
+      db.prepare(
+        `UPDATE edit_adjustments SET crop_x=@crop_x, crop_y=@crop_y, crop_w=@crop_w, crop_h=@crop_h, straighten=@straighten, updated_at=CURRENT_TIMESTAMP WHERE image_id=@image_id`
+      ).run({ image_id: imageId, ...crop })
+    } else {
+      // First touch on an image with no adjustments row yet: insert crop only.
+      db.prepare(
+        `INSERT INTO edit_adjustments (image_id, crop_x, crop_y, crop_w, crop_h, straighten, source) VALUES (@image_id, @crop_x, @crop_y, @crop_w, @crop_h, @straighten, 'user')`
+      ).run({ image_id: imageId, ...crop })
+    }
   })
 
   ipcMain.handle('edit:save-adjustments', (_e, adj: EditAdjustment) => {

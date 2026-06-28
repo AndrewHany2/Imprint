@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS edit_adjustments (
   vibrance REAL DEFAULT 0,
   saturation REAL DEFAULT 0,
 ${HSL_COLUMNS},
+  crop_x REAL DEFAULT 0,
+  crop_y REAL DEFAULT 0,
+  crop_w REAL DEFAULT 1,
+  crop_h REAL DEFAULT 1,
+  straighten REAL DEFAULT 0,
   source TEXT DEFAULT 'user',
   exported INTEGER DEFAULT 0,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -89,6 +94,13 @@ function migrate(database: Database.Database) {
   }
   if (!existing.has('source')) {
     database.exec(`ALTER TABLE edit_adjustments ADD COLUMN source TEXT DEFAULT 'user'`)
+  }
+
+  for (const col of ['crop_x', 'crop_y', 'straighten']) {
+    if (!existing.has(col)) database.exec(`ALTER TABLE edit_adjustments ADD COLUMN ${col} REAL DEFAULT 0`)
+  }
+  for (const col of ['crop_w', 'crop_h']) {
+    if (!existing.has(col)) database.exec(`ALTER TABLE edit_adjustments ADD COLUMN ${col} REAL DEFAULT 1`)
   }
 
   const profileCols = new Set(

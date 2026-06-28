@@ -20,6 +20,27 @@ function buildHslLines(adj: EditAdjustment): string {
   return HSL_KEYS.map((k) => `      crs:${hslCrsName(k)}='${fmt(adj[k])}'`).join('\n')
 }
 
+// Adobe crs crop: Top/Left/Bottom/Right as 0..1 fractions, CropAngle in degrees.
+// Only emitted when the crop differs from full-frame or there is a straighten.
+function buildCropLines(adj: EditAdjustment): string {
+  const isDefault =
+    adj.crop_x === 0 && adj.crop_y === 0 && adj.crop_w === 1 && adj.crop_h === 1
+  if (isDefault && adj.straighten === 0) return ''
+  const left = adj.crop_x
+  const top = adj.crop_y
+  const right = adj.crop_x + adj.crop_w
+  const bottom = adj.crop_y + adj.crop_h
+  // Lightroom's CropAngle is counter-clockwise-positive; our straighten is clockwise-positive.
+  const angle = -adj.straighten
+  return `
+      crs:HasCrop='True'
+      crs:CropTop='${fmt(top)}'
+      crs:CropLeft='${fmt(left)}'
+      crs:CropBottom='${fmt(bottom)}'
+      crs:CropRight='${fmt(right)}'
+      crs:CropAngle='${fmt(angle)}'`
+}
+
 function buildXmp(adj: EditAdjustment): string {
   return `<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>
 <x:xmpmeta xmlns:x='adobe:ns:meta/'>
@@ -39,7 +60,7 @@ function buildXmp(adj: EditAdjustment): string {
       crs:Dehaze='${fmt(adj.dehaze, true)}'
       crs:Vibrance='${fmt(adj.vibrance, true)}'
       crs:Saturation='${fmt(adj.saturation, true)}'
-${buildHslLines(adj)}
+${buildHslLines(adj)}${buildCropLines(adj)}
     />
   </rdf:RDF>
 </x:xmpmeta>
@@ -75,6 +96,11 @@ export function registerExportIpc() {
         dehaze: 0,
         vibrance: 0,
         saturation: 0,
+        crop_x: 0,
+        crop_y: 0,
+        crop_w: 1,
+        crop_h: 1,
+        straighten: 0,
         ...hsl,
       } as EditAdjustment
     }
