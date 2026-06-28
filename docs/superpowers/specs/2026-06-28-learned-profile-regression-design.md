@@ -148,3 +148,35 @@ deliberate first-build scope cut; per-image HSL prediction is a later upgrade.
 - Confirm the test runner and add the fixture image.
 - Confirm exact slider min/max ranges for clamping from `src/types/edit.ts`.
 - Decide progress-event shape (reuse `images:metadata-ready` style).
+
+## 10. As-built notes (post-implementation)
+
+Differences between this design and the shipped implementation, recorded after a
+gap audit:
+
+- **Concurrency model (§3/§4).** Session-wide feature extraction is NOT a detached
+  `images.ts`-style background queue. The `edit:apply-profile` handler stays an
+  awaited async IPC call (so the renderer gets the `{ mode, applied, … }` result
+  to drive its status text), but extraction now runs through a bounded-concurrency
+  worker pool (`mapWithConcurrency`, ~`min(cpus,8)` in flight) plus an in-run
+  feature cache, instead of the original serial `for await` loop. This delivered
+  the required speed-up without the detached-queue rearchitecture.
+- **Decode cost.** `extractFeatures` decodes each image exactly once (a single
+  128px raw pass feeds both per-channel stats and the per-pixel features); the
+  earlier full-res `sharp().stats()` pass was removed.
+- **Predict-time source.** Only cached thumbnails are fed to sharp. Images with no
+  thumbnail (and undecodable / non-finite-feature frames) take the recipe fallback
+  — multi-MP RAW originals are never decoded in the apply loop.
+- **Feature vector (§5).** 17 features, not ~16: the EXIF `exif_present` flag was
+  added so a genuine ISO-100 / 0-EV frame is distinguishable from one with no EXIF.
+- **Undecodable fallback (§6).** A fallback frame still receives the profile's mean
+  HSL "look" (`{ ...recipeSettings, ...hslMean }`), so one bad frame no longer
+  drops the constant color look.
+- **Logic location / testing.** All branching/training/prediction logic lives in a
+  pure, dependency-injected core (`electron/ai/applyProfile.ts` →
+  `planProfileApply`), unit-tested with in-memory fakes. DB-backed migration/handler
+  tests remain out of scope: `better-sqlite3` is compiled for Electron's ABI and
+  will not load under the node-based vitest runner.
+- **In-run caching (§8).** Per-apply feature caching was added (a training image
+  reused in the session is decoded once). Cross-apply persistence remains out of
+  scope.

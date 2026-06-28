@@ -51,4 +51,11 @@ describe('extractFeatures', () => {
     expect(v).toHaveLength(FEATURE_LENGTH)
     expect(v.every((n) => n === 0)).toBe(true)
   })
+
+  it('reports exif_present=0 for a generated image with no camera EXIF', async () => {
+    const idx = FEATURE_NAMES.indexOf('exif_present')
+    expect(idx).toBeGreaterThanOrEqual(0)
+    const v = await extractFeatures(midGray)
+    expect(v[idx]).toBe(0)
+  })
 })

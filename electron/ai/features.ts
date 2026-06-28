@@ -20,6 +20,9 @@ export const FEATURE_NAMES = [
   'contrast',
   'iso',
   'exposure_comp',
+  // 1 if the file carried ISO / exposure-comp EXIF, else 0. Lets the model tell
+  // a genuine ISO-100 / 0-EV frame apart from one with no EXIF at all.
+  'exif_present',
 ] as const
 
 export const FEATURE_LENGTH = FEATURE_NAMES.length
@@ -100,11 +103,13 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
 
     let iso = 0
     let expComp = 0
+    let exifPresent = 0
     try {
       const meta = await exifr.parse(imagePath, ['ISO', 'ExposureCompensation']).catch(() => null)
       if (meta?.ISO) iso = Math.log10(Math.max(1, Number(meta.ISO))) / 4 // ~0..1 for 1..10000
       if (typeof meta?.ExposureCompensation === 'number')
         expComp = Math.max(-5, Math.min(5, meta.ExposureCompensation)) / 5
+      if (meta?.ISO != null || typeof meta?.ExposureCompensation === 'number') exifPresent = 1
     } catch {
       /* no EXIF — leave at 0 */
     }
@@ -126,6 +131,7 @@ export async function extractFeatures(imagePath: string): Promise<number[]> {
       contrast / 255,
       iso,
       expComp,
+      exifPresent,
     ]
   } catch {
     // Undecodable / missing file → neutral zero vector so the batch never crashes.
