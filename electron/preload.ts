@@ -1,0 +1,64 @@
+import { contextBridge, ipcRenderer } from 'electron'
+
+const api = {
+  // images
+  pickFolder: (): Promise<string[] | null> => ipcRenderer.invoke('images:pick-folder'),
+  importFolder: (paths: string[]) => ipcRenderer.invoke('images:import-folder', paths),
+  getImages: (sessionId: number) => ipcRenderer.invoke('images:get-all', sessionId),
+  getThumbnail: (imagePath: string): Promise<string | null> =>
+    ipcRenderer.invoke('images:get-thumbnail', imagePath),
+  getPreview: (filePath: string): Promise<string | null> =>
+    ipcRenderer.invoke('images:get-preview', filePath),
+  latestSession: () => ipcRenderer.invoke('images:latest-session'),
+  // Subscribe to background thumbnail completion; returns an unsubscribe fn.
+  onThumbnailReady: (cb: (p: { id: number; thumbnail_path: string }) => void) => {
+    const listener = (_e: unknown, payload: { id: number; thumbnail_path: string }) => cb(payload)
+    ipcRenderer.on('images:thumbnail-ready', listener)
+    return () => ipcRenderer.removeListener('images:thumbnail-ready', listener)
+  },
+  // Subscribe to background metadata completion; returns an unsubscribe fn.
+  onMetadataReady: (
+    cb: (p: {
+      id: number
+      orientation: string | null
+      width: number | null
+      height: number | null
+      captured_at: string | null
+    }) => void
+  ) => {
+    const listener = (_e: unknown, payload: Parameters<typeof cb>[0]) => cb(payload)
+    ipcRenderer.on('images:metadata-ready', listener)
+    return () => ipcRenderer.removeListener('images:metadata-ready', listener)
+  },
+
+  // profiles
+  createInstantProfile: (input: unknown) => ipcRenderer.invoke('profiles:create-instant', input),
+  getProfiles: () => ipcRenderer.invoke('profiles:get-all'),
+  deleteProfile: (id: number) => ipcRenderer.invoke('profiles:delete', id),
+  pickPreset: () => ipcRenderer.invoke('profiles:pick-preset'),
+
+  // culling
+  runCulling: (sessionId: number) => ipcRenderer.invoke('culling:run', sessionId),
+  setRating: (imageId: number, rating: number) =>
+    ipcRenderer.invoke('culling:set-rating', imageId, rating),
+  setCull: (imageId: number, value: number) => ipcRenderer.invoke('culling:set-cull', imageId, value),
+
+  // edit
+  getAdjustments: (imageId: number) => ipcRenderer.invoke('edit:get-adjustments', imageId),
+  saveAdjustments: (adj: unknown) => ipcRenderer.invoke('edit:save-adjustments', adj),
+  applyProfile: (sessionId: number, profileId: number) =>
+    ipcRenderer.invoke('edit:apply-profile', sessionId, profileId),
+  applyPreset: (sessionId: number, presetKey: string) =>
+    ipcRenderer.invoke('edit:apply-preset', sessionId, presetKey),
+
+  // export
+  exportXmp: (sessionId: number) => ipcRenderer.invoke('export:xmp', sessionId),
+
+  // settings
+  getLastSession: (): Promise<number | null> => ipcRenderer.invoke('settings:get-last-session'),
+  setLastSession: (id: number) => ipcRenderer.invoke('settings:set-last-session', id),
+}
+
+contextBridge.exposeInMainWorld('api', api)
+
+export type AppApi = typeof api

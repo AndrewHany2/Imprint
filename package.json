@@ -1,0 +1,45 @@
+{
+  "name": "aftershoot-clone",
+  "version": "0.1.0",
+  "description": "Aftershoot clone — AI-powered photo culling and editing desktop app",
+  "main": "dist-electron/main.js",
+  "author": "Aftershoot Clone",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.node.json && vite build && electron-builder",
+    "build:dir": "vite build && electron-builder --dir",
+    "rebuild": "electron-rebuild -f -w better-sqlite3,sharp",
+    "postinstall": "electron-builder install-app-deps",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@fontsource/archivo": "^5.2.8",
+    "@fontsource/space-mono": "^5.2.9",
+    "better-sqlite3": "^11.8.1",
+    "electron-store": "^8.2.0",
+    "exifr": "^7.1.3",
+    "sharp": "^0.33.5",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^3.7.1",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^31.7.6",
+    "electron-builder": "^24.13.3",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-plugin-electron": "^0.28.8",
+    "vite-plugin-electron-renderer": "^0.14.6"
+  }
+}

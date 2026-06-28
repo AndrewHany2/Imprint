@@ -1,0 +1,21 @@
+appId: com.aftershootclone.app
+productName: Aftershoot Clone
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist
+  - dist-electron
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**'
+  - '**/node_modules/sharp/**'
+mac:
+  target:
+    - dmg
+  category: public.app-category.photography
+win:
+  target:
+    - nsis
+linux:
+  target:
+    - AppImage

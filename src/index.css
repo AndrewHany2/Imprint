@@ -1,0 +1,178 @@
+/* Display / UI face */
+@import '@fontsource/archivo/400.css';
+@import '@fontsource/archivo/500.css';
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/archivo/800.css';
+/* Technical readout face */
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Darkroom palette — warm graphite, not neutral black */
+  --bg-0: #141110;
+  --bg-1: #1b1714;
+  --bg-2: #241e19;
+  --bg-3: #2e2620;
+  --line: #38302a;
+  --paper: #f3eee5;
+  --dim: #938a7d;
+  --faint: #5c544b;
+  --safelight: #e8a24a;
+  --safelight-bright: #f4b860;
+  --keep: #76c99a;
+  /* Amber-tinted strip behind the trial banner */
+  --trial: #241910;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-0);
+  color: var(--paper);
+  font-family: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Technical readouts: counts, EXIF, slider values, frame numbers, eyebrows */
+.mono {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-feature-settings: 'tnum' 1;
+}
+.eyebrow {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* Precision slider — thin track, square amber thumb, center detent at rest */
+input[type='range'].as-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  border-radius: 0;
+  background: var(--line);
+  outline: none;
+  cursor: ew-resize;
+}
+input[type='range'].as-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 4px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--safelight);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+  transition: height 0.1s ease, background 0.1s ease;
+}
+input[type='range'].as-slider:hover::-webkit-slider-thumb {
+  height: 20px;
+  background: var(--safelight-bright);
+}
+input[type='range'].as-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 4px var(--safelight);
+}
+input[type='range'].as-slider.temp-track {
+  background: linear-gradient(90deg, #4a9eff, #f5d76e);
+}
+input[type='range'].as-slider.tint-track {
+  background: linear-gradient(90deg, #5fd35f, #d35fd3);
+}
+
+/* Thin warm scrollbars */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bg-3);
+  border-radius: 0;
+  border: 2px solid var(--bg-1);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Keyboard focus floor */
+:focus-visible {
+  outline: 2px solid var(--safelight);
+  outline-offset: 2px;
+}
+
+/* Grease-pencil keep mark — hand-drawn amber check stroked onto a frame */
+@keyframes pencil-in {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+.cull-keep {
+  animation: pencil-in 0.18s ease-out;
+}
+
+/* Rainbow glow border for the profile-building step */
+.rainbow-glow {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--bg-1), var(--bg-1)) padding-box,
+    linear-gradient(90deg, #e8a24a, #f4b860, #76c99a, #4a9eff, #b84dff, #e8a24a) border-box;
+  background-size: 100% 100%, 300% 100%;
+  animation: glow-move 2.4s linear infinite;
+}
+@keyframes glow-move {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 0 0, 300% 0;
+  }
+}
+
+/* View transition */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.view-in {
+  animation: view-in 0.22s ease-out;
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
