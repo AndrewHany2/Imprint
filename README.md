@@ -51,3 +51,4 @@ src/types/           shared TS types + window.api typings
 The AI culling, profile "training", and reference wizard images are **simulated** — no real
 ML model is bundled. RAW files that sharp can't decode fall back to their embedded EXIF
 preview, then to a neutral placeholder thumbnail.
+# Imprint
