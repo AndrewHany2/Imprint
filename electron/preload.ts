@@ -74,6 +74,14 @@ const api = {
   // settings
   getLastSession: (): Promise<number | null> => ipcRenderer.invoke('settings:get-last-session'),
   setLastSession: (id: number) => ipcRenderer.invoke('settings:set-last-session', id),
+
+  // auto-update
+  onUpdateDownloaded: (cb: (p: { version: string }) => void) => {
+    const listener = (_e: unknown, payload: { version: string }) => cb(payload)
+    ipcRenderer.on('update:downloaded', listener)
+    return () => ipcRenderer.removeListener('update:downloaded', listener)
+  },
+  restartToUpdate: () => ipcRenderer.invoke('update:restart'),
 }
 
 contextBridge.exposeInMainWorld('api', api)
