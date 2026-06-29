@@ -12,6 +12,7 @@ asarUnpack:
 mac:
   target:
     - dmg
+    - zip # required by electron-updater for macOS auto-update
   category: public.app-category.photography
 win:
   target:
@@ -19,3 +20,8 @@ win:
 linux:
   target:
     - AppImage
+publish:
+  provider: github
+  owner: AndrewHany2
+  repo: Imprint
+  releaseType: draft

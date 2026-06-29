@@ -6,6 +6,7 @@ import { registerProfileIpc } from './ipc/profiles'
 import { registerCullingIpc } from './ipc/culling'
 import { registerEditIpc } from './ipc/edit'
 import { registerExportIpc } from './ipc/export'
+import { initAutoUpdater } from './updater'
 
 // vite-plugin-electron injects these env vars.
 const DIST = path.join(__dirname, '../dist')
@@ -38,6 +39,7 @@ function createWindow() {
     win.webContents.openDevTools({ mode: 'detach' })
   } else {
     win.loadFile(path.join(DIST, 'index.html'))
+    initAutoUpdater(win)
   }
 }
 

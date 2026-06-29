@@ -9,6 +9,7 @@ import { InstantProfileWizard } from '@/components/profile/InstantProfileWizard'
 import { ExportModal } from '@/components/export/ExportModal'
 import { Modal } from '@/components/shared/Modal'
 import { Button } from '@/components/shared/Button'
+import { UpdateToast } from '@/components/shared/UpdateToast'
 import { useAppStore } from '@/store/useAppStore'
 import { useImagesStore } from '@/store/useImagesStore'
 import { useProfileStore } from '@/store/useProfileStore'
@@ -135,6 +136,7 @@ export default function App() {
         onStartEditing={onStartEditing}
       />
       <ExportModal open={exportOpen} sessionId={sessionId} onClose={() => setExportOpen(false)} />
+      <UpdateToast />
     </div>
   )
 }

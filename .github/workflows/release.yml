@@ -1,0 +1,41 @@
+name: Release
+
+# Push a version tag (e.g. v0.1.0) to trigger a cross-platform build that
+# uploads installers to a GitHub Release. electron-builder collects all three
+# platforms' artifacts into a single draft release; publish it from the
+# Releases page once every matrix job has finished.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write # required for electron-builder to create/upload the release
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and publish
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No code-signing certificates configured — don't let electron-builder
+          # try to auto-discover a macOS identity and fail the build.
+          CSC_IDENTITY_AUTO_DISCOVERY: false

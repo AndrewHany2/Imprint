@@ -24,7 +24,7 @@ export default defineConfig({
           build: {
             outDir: 'dist-electron',
             rollupOptions: {
-              external: ['electron', ...nativeDeps],
+              external: ['electron', 'electron-updater', ...nativeDeps],
             },
           },
         },
@@ -39,7 +39,7 @@ export default defineConfig({
           build: {
             outDir: 'dist-electron',
             rollupOptions: {
-              external: ['electron', ...nativeDeps],
+              external: ['electron', 'electron-updater', ...nativeDeps],
             },
           },
         },

@@ -56,6 +56,9 @@ export interface AppApi {
 
   getLastSession: () => Promise<number | null>
   setLastSession: (id: number) => Promise<void>
+
+  onUpdateDownloaded: (cb: (p: { version: string }) => void) => () => void
+  restartToUpdate: () => Promise<void>
 }
 
 declare global {
