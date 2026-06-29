@@ -60,6 +60,16 @@ const api = {
 
   // export
   exportXmp: (sessionId: number) => ipcRenderer.invoke('export:xmp', sessionId),
+  exportImages: (
+    sessionId: number,
+    opts: { dir: string; format: 'jpeg' | 'png'; quality: number; resizeLongEdge: number | null }
+  ) => ipcRenderer.invoke('export:images', sessionId, opts),
+  pickExportDir: () => ipcRenderer.invoke('export:pick-dir'),
+  onExportProgress: (cb: (p: { done: number; total: number }) => void) => {
+    const l = (_e: unknown, p: { done: number; total: number }) => cb(p)
+    ipcRenderer.on('export:progress', l)
+    return () => ipcRenderer.removeListener('export:progress', l)
+  },
 
   // settings
   getLastSession: (): Promise<number | null> => ipcRenderer.invoke('settings:get-last-session'),

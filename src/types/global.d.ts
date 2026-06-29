@@ -47,6 +47,12 @@ export interface AppApi {
   exportXmp: (
     sessionId: number
   ) => Promise<{ exported: number; total: number; failures: string[] }>
+  exportImages: (
+    sessionId: number,
+    opts: { dir: string; format: 'jpeg' | 'png'; quality: number; resizeLongEdge: number | null }
+  ) => Promise<{ exported: number; total: number; failures: string[]; dir: string }>
+  pickExportDir: () => Promise<string | null>
+  onExportProgress: (cb: (p: { done: number; total: number }) => void) => () => void
 
   getLastSession: () => Promise<number | null>
   setLastSession: (id: number) => Promise<void>

@@ -190,6 +190,13 @@ async function makePreview(filePath: string): Promise<string | null> {
   return null
 }
 
+// Thin accessor so other IPC modules (e.g. export) can obtain a decodable
+// source for a RAW file (its cached embedded-JPEG preview) without duplicating
+// the embedded-JPEG extraction logic. Returns the cached preview path or null.
+export async function resolvePreviewPath(filePath: string): Promise<string | null> {
+  return makePreview(filePath)
+}
+
 // Sessions currently having their thumbnails generated, to avoid double work.
 const generating = new Set<number>()
 
